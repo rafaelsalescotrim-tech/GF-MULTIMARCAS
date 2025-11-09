@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>GF MULTIMARCAS — Dashboard</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d61a17">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0b0b0b;--panel:#111;--red:#d61a17;--muted:#bfbfbf;--white:#fff;}
+  html,body{height:100%;margin:0;font-family:Montserrat,Arial,sans-serif;background:var(--bg);color:var(--muted)}
+  .wrap{max-width:980px;margin:28px auto;padding:28px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:12px;position:relative;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+  .tag{position:absolute;left:18px;top:18px;background:var(--red);color:#fff;padding:14px 10px;border-radius:10px;font-family:Anton, sans-serif;font-size:18px;writing-mode:vertical-rl;text-orientation:mixed}
+  .logo{position:absolute;right:22px;top:20px}
+  .logo img{max-width:140px}
+  h1{font-family:Anton, sans-serif;color:var(--white);font-size:44px;margin:22px 0 6px;text-transform:uppercase}
+  .sub{color:var(--muted);margin-bottom:18px}
+  .controls{display:flex;gap:12px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+  .btn{background:var(--red);color:#fff;padding:10px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+  .box{background:#0f0f0f;padding:18px;border-radius:10px}
+  .chart{margin-top:12px}
+  .row{display:flex;align-items:center;gap:12px;padding:8px 6px}
+  .name{width:160px;color:#fff;font-weight:800;text-transform:uppercase}
+  .barwrap{flex:1;background:#171717;border-radius:8px;height:36px;display:flex;align-items:center;padding:4px}
+  .fill{height:28px;background:var(--red);border-radius:6px;color:#fff;padding:0 10px;display:flex;align-items:center;font-weight:800;white-space:nowrap;overflow:hidden}
+  .value{width:260px;text-align:right;color:#fff;font-weight:800}
+  .small{font-size:13px;color:var(--muted)}
+  input[type="text"], input[type="number"], input[type="password"], select{
+    background:#111;border:1px solid #222;color:#fff;padding:8px;border-radius:6px
+  }
+  .admin-panel{margin-top:14px;background:#0e0e0e;padding:12px;border-radius:8px;display:flex;gap:10px;flex-wrap:wrap}
+  .badge{background:#0b0b0b;border:1px solid rgba(255,255,255,0.03);padding:6px 10px;border-radius:8px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  td,th{padding:6px;border-bottom:1px solid rgba(255,255,255,0.03)}
+  .text-right{text-align:right}
+  @media (max-width:720px){
+    .name{width:110px;font-size:13px}
+    .value{width:120px;font-size:12px}
+    h1{font-size:34px}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap" role="main">
+    <div class="tag" id="mes">NOVEMBRO</div>
+    <div class="logo"><img src="/mnt/data/b714f35c-32b8-4754-94df-fff221d8fa15.jpg" alt="GF"></div>
+
+    <h1>GF MULTIMARCAS</h1>
+    <div class="sub">Ranking de vendas • Ticket médio • Faturamento das lojas</div>
+
+    <div class="box">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <div class="small">Entrar como:</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="btnSeller">Vendedor (ver)</button>
+          <button class="btn ghost" id="btnAdmin">Admin (editar)</button>
+        </div>
+        <div style="margin-left:auto" class="small">Usuário atual: <strong id="currentUser">—</strong></div>
+      </div>
+
+      <div id="loginArea" style="margin-top:12px"></div>
+    </div>
+
+    <div class="chart" id="dashboard"></div>
+
+    <div id="adminControls" style="display:none" class="admin-panel">
+      <div class="badge">Modo ADMIN</div>
+      <div><button class="btn" id="addSellerBtn">➕ Adicionar vendedor</button></div>
+      <div><button class="btn ghost" id="exportBtn">⬇︎ Exportar JSON</button></div>
+      <div><button class="btn ghost" id="importBtn">⬆︎ Importar JSON</button></div>
+      <div><button class="btn ghost" id="resetBtn">🔄 Reset dados</button></div>
+      <div style="margin-left:auto" class="small">Dados salvos no navegador (localStorage)</div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // CONFIG
+  const ADMIN_PASSWORD = 'gf2025';
+  const STORAGE_KEY = 'gf_multimarcas_data_v1';
+
+  const initialData = [
+    { id: 1, nome: "RICHARD", vendas: 22469.00, ticketMedio: 3200.00, faturamentoLoja: 22469.00 },
+    { id: 2, nome: "ITALO", vendas: 17938.00, ticketMedio: 2800.00, faturamentoLoja: 17938.00 },
+    { id: 3, nome: "VITOR", vendas: 15256.00, ticketMedio: 2400.00, faturamentoLoja: 15256.00 },
+    { id: 4, nome: "YAN", vendas: 15133.00, ticketMedio: 2350.00, faturamentoLoja: 15133.00 },
+    { id: 5, nome: "HENRIQUE", vendas: 9303.99, ticketMedio: 1800.00, faturamentoLoja: 9303.99 },
+    { id: 6, nome: "VITIN", vendas: 8717.00, ticketMedio: 1750.00, faturamentoLoja: 8717.00 },
+    { id: 7, nome: "PEDRO", vendas: 7320.00, ticketMedio: 1600.00, faturamentoLoja: 7320.00 },
+    { id: 8, nome: "GUSTAVO", vendas: 6946.00, ticketMedio: 1500.00, faturamentoLoja: 6946.00 },
+    { id: 9, nome: "MARCIO", vendas: 6927.00, ticketMedio: 1500.00, faturamentoLoja: 6927.00 },
+    { id:10, nome: "CAIO", vendas: 4576.00, ticketMedio: 1200.00, faturamentoLoja: 4576.00 },
+    { id:11, nome: "LUANA", vendas: 3849.23, ticketMedio: 900.00, faturamentoLoja: 3849.23 },
+    { id:12, nome: "AUGUSTO", vendas: 3823.00, ticketMedio: 900.00, faturamentoLoja: 3823.00 }
+  ];
+
+  // state
+  let data = loadData();
+  let currentUser = null;
+  let isAdmin = false;
+
+  // dom
+  const loginArea = document.getElementById('loginArea');
+  const dashboard = document.getElementById('dashboard');
+  const currentUserEl = document.getElementById('currentUser');
+  const adminControls = document.getElementById('adminControls');
+
+  // buttons
+  document.getElementById('btnSeller').addEventListener('click', showSellerLogin);
+  document.getElementById('btnAdmin').addEventListener('click', showAdminLogin);
+  document.getElementById('addSellerBtn').addEventListener('click', adminAddSeller);
+  document.getElementById('exportBtn').addEventListener('click', exportJSON);
+  document.getElementById('importBtn').addEventListener('click', importJSON);
+  document.getElementById('resetBtn').addEventListener('click', ()=>{ if(confirm('Resetar dados para padrão?')){ data = initialData.slice(); saveData(); render(); }});
+
+  // load/save
+  function loadData(){
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw){ localStorage.setItem(STORAGE_KEY, JSON.stringify(initialData)); return initialData.slice(); }
+      return JSON.parse(raw);
+    } catch(e) { localStorage.removeItem(STORAGE_KEY); localStorage.setItem(STORAGE_KEY, JSON.stringify(initialData)); return initialData.slice(); }
+  }
+  function saveData(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+  // login UIs
+  function showSellerLogin(){
+    isAdmin = false; currentUser = null; updateUserBadge();
+    loginArea.innerHTML = `
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+        <input id="sellerName" type="text" placeholder="Seu nome (ex: RICHARD)" style="text-transform:uppercase;padding:10px;border-radius:6px;background:#0f0f0f;border:1px solid #222;color:#fff">
+        <button class="btn" id="loginSellerBtn">Entrar</button>
+      </div>
+      <div class="small" style="margin-top:8px">Visualização — sem edição.</div>
+    `;
+    document.getElementById('loginSellerBtn').addEventListener('click', ()=>{
+      const val = (document.getElementById('sellerName').value || '').trim().toUpperCase();
+      if(!val){ alert('Digite seu nome'); return; }
+      currentUser = val; isAdmin = false; updateUserBadge(); render();
+    });
+  }
+
+  function showAdminLogin(){
+    loginArea.innerHTML = `
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+        <input id="adminPass" type="password" placeholder="Senha de administrador" style="padding:10px;border-radius:6px;background:#0f0f0f;border:1px solid #222;color:#fff">
+        <button class="btn" id="loginAdminBtn">Entrar</button>
+      </div>
+      <div class="small" style="margin-top:8px">Senha única para editar e salvar os dados.</div>
+    `;
+    document.getElementById('loginAdminBtn').addEventListener('click', ()=>{
+      const pass = (document.getElementById('adminPass').value || '');
+      if(pass === ADMIN_PASSWORD){ isAdmin = true; currentUser = 'ADMIN'; updateUserBadge(); render(); } else { alert('Senha incorreta'); }
+    });
+  }
+
+  // render dashboard
+  function render(){
+    data.sort((a,b)=>b.vendas - a.vendas);
+    const totalFaturamento = data.reduce((s,i)=>s + Number(i.faturamentoLoja||0),0);
+    const totalVendas = data.reduce((s,i)=>s + Number(i.vendas||0),0);
+    const ticketMedioGeral = data.length ? (totalFaturamento / data.length) : 0;
+
+    dashboard.innerHTML = `
+      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+        <div class="box" style="flex:1">
+          <div class="small">Faturamento total das lojas</div>
+          <div style="font-weight:900;font-size:20px;color:#fff">R$ ${formatBR(totalFaturamento)}</div>
+        </div>
+        <div class="box" style="width:260px">
+          <div class="small">Ticket médio (geral)</div>
+          <div style="font-weight:900;font-size:20px;color:#fff">R$ ${formatBR(ticketMedioGeral)}</div>
+        </div>
+        <div class="box" style="width:220px">
+          <div class="small">Total vendas</div>
+          <div style="font-weight:900;font-size:20px;color:#fff">${formatBR(totalVendas)}</div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px" class="small">Ranking de vendedores</div>
+      <div id="rankingList" style="margin-top:10px"></div>
+    `;
+
+    const max = Math.max(...data.map(d=>d.vendas), 1);
+    const rankEl = document.getElementById('rankingList');
+    rankEl.innerHTML = '';
+
+    data.forEach((d, idx) => {
+      const row = document.createElement('div'); row.className = 'row';
+      const nameWrap = document.createElement('div');
+
+      if(isAdmin){
+        const inputName = document.createElement('input'); inputName.value = d.nome; inputName.style.width='150px';
+        inputName.addEventListener('change', (e)=>{ d.nome = String(e.target.value).toUpperCase(); saveData(); render();});
+        nameWrap.appendChild(inputName);
+      } else {
+        nameWrap.className = 'name'; nameWrap.textContent = `${idx+1}. ${d.nome}`;
+      }
+
+      const barwrap = document.createElement('div'); barwrap.className = 'barwrap';
+      const fill = document.createElement('div'); fill.className = 'fill';
+      const pct = Math.max(0, Math.min(1, d.vendas / max));
+      fill.style.width = (pct*100)+'%';
+      fill.textContent = isAdmin ? '' : `R$ ${formatBR(d.vendas)}`;
+      barwrap.appendChild(fill);
+
+      const valueWrap = document.createElement('div');
+      if(isAdmin){
+        const vInp = document.createElement('input'); vInp.type='number'; vInp.value = d.vendas; vInp.style.width='110px';
+        vInp.addEventListener('change', (e)=>{ d.vendas = Number(e.target.value||0); saveData(); render();});
+        const tInp = document.createElement('input'); tInp.type='number'; tInp.value = d.ticketMedio; tInp.style.width='110px'; tInp.style.marginLeft='8px';
+        tInp.addEventListener('change', (e)=>{ d.ticketMedio = Number(e.target.value||0); saveData(); render();});
+        const fInp = document.createElement('input'); fInp.type='number'; fInp.value = d.faturamentoLoja; fInp.style.width='110px'; fInp.style.marginLeft='8px';
+        fInp.addEventListener('change', (e)=>{ d.faturamentoLoja = Number(e.target.value||0); saveData(); render();});
+        const del = document.createElement('button'); del.textContent='Remover'; del.className='btn ghost'; del.style.marginLeft='8px';
+        del.addEventListener('click', ()=>{ if(confirm('Remover vendedor?')){ data = data.filter(x=>x.id !== d.id); saveData(); render(); }});
+        valueWrap.appendChild(vInp); valueWrap.appendChild(tInp); valueWrap.appendChild(fInp); valueWrap.appendChild(del);
+      } else {
+        valueWrap.className='value'; valueWrap.textContent = `Vendas: R$ ${formatBR(d.vendas)} • Ticket: R$ ${formatBR(d.ticketMedio)} • Fat.: R$ ${formatBR(d.faturamentoLoja)}`;
+      }
+
+      row.appendChild(nameWrap);
+      row.appendChild(barwrap);
+      row.appendChild(valueWrap);
+      rankEl.appendChild(row);
+    });
+
+    adminControls.style.display = isAdmin ? 'flex' : 'none';
+  }
+
+  function updateUserBadge(){ currentUserEl.textContent = currentUser || '—'; }
+
+  function adminAddSeller(){
+    if(!isAdmin) return alert('Apenas admin');
+    const nome = prompt('Nome do vendedor (ex: JOAO)');
+    if(!nome) return;
+    const newId = (data.reduce((m,i)=>Math.max(m,i.id),0) + 1);
+    data.push({ id:newId, nome:String(nome).toUpperCase(), vendas:0, ticketMedio:0, faturamentoLoja:0});
+    saveData(); render();
+  }
+
+  function exportJSON(){
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'gf_multimarcas_data.json'; a.click(); URL.revokeObjectURL(url);
+  }
+
+  function importJSON(){
+    const inp = document.createElement('input'); inp.type='file'; inp.accept='.json';
+    inp.onchange = e => {
+      const f = e.target.files[0];
+      if(!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(r.result);
+          if(Array.isArray(parsed)){ data = parsed; saveData(); render(); alert('Importado com sucesso'); }
+          else alert('JSON inválido');
+        } catch(err){ alert('Erro ao ler arquivo JSON'); }
+      };
+      r.readAsText(f);
+    };
+    inp.click();
+  }
+
+  function formatBR(v){ return Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+  // initial
+  showSellerLogin();
+  updateUserBadge();
+  render();
+})();
+</script>
+</body>
+</html>
+{
+  "name": "GF Multimarcas",
+  "short_name": "GF Ranking",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0b0b",
+  "theme_color": "#d61a17",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+const CACHE_NAME = 'gf-ranking-cache-v1';
+const FILES_TO_CACHE = [
+  './index.html',
+  './manifest.json'
+];
+
+self.addEventListener('install', (evt) => {
+  evt.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(FILES_TO_CACHE);
+    })
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (evt) => {
+  evt.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', (evt) => {
+  evt.respondWith(
+    caches.match(evt.request).then((resp) => {
+      return resp || fetch(evt.request);
+    })
+  );
+});
+# 1) clone o repositório
+git clone https://github.com/rafaelsalescotrim-tech/GF-MULTIMARCAS.git
+cd GF-MULTIMARCAS
+
+# 2) criar os arquivos localmente (ou cole em um editor e salve)
+# você pode usar um editor (VSCode/Notepad) e salvar index.html, manifest.json, service-worker.js
+# ou no terminal (Linux/macOS):
+cat > index.html <<'EOF'
+[cole aqui todo o conteúdo do index.html mostrado acima — ou salve pelo editor]
+EOF
+
+cat > manifest.json <<'EOF'
+[cole aqui o conteúdo do manifest.json acima]
+EOF
+
+cat > service-worker.js <<'EOF'
+[cole aqui o conteúdo do service-worker.js acima]
+EOF
+
+# 3) adicionar e enviar
+git add index.html manifest.json service-worker.js
+git commit -m "Adicionar app GF MULTIMARCAS (dashboard + admin local + PWA)"
+git push origin main
